@@ -9,6 +9,7 @@ import {
 import { useMatch, useMatchAthletes, useScoutEvents, useCreateScoutEvent } from '../hooks/useData'
 import { useRealtimeMatch, useMatchTimer, formatTime } from '../hooks/useRealtime'
 import { useLiveScoutStore } from '../lib/store'
+import { rugbyEventPoints } from '../lib/rugbyRules'
 import { MODALITY_METRICS } from '../constants/modalities'
 import GoalballCourt from '../components/scout/GoalballCourt'
 import CourtPlayers from '../components/scout/CourtPlayers'
@@ -108,6 +109,10 @@ export default function LiveScout() {
   const logEvent = useCallback(async (eventType: string, category: string, outcome: string = 'success') => {
     if (!matchId) return
     const teamAthletes = selectedTeam === 'home' ? homeAthletes : awayAthletes
+    // Pontuação: no rugby o try (categoria 'offense') pontua; nas demais, a categoria 'goal'
+    const scoringPoints = modality === 'rugby'
+      ? rugbyEventPoints(eventType)
+      : (category === 'goal' ? 1 : 0)
 
     const event: NewScoutEvent = {
       match_id: matchId,
@@ -122,11 +127,11 @@ export default function LiveScout() {
       throw_type: selectedThrowType,
       throw_direction: selectedDirection,
       notes: noteText || null,
-      points_scored: category === 'goal' ? 1 : 0,
+      points_scored: scoringPoints,
     }
 
-    if (category === 'goal') {
-      updateScore(selectedTeam, 1)
+    if (scoringPoints > 0) {
+      updateScore(selectedTeam, scoringPoints)
     }
 
     await createEvent.mutateAsync(event)
